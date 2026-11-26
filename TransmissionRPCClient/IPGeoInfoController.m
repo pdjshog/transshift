@@ -48,7 +48,7 @@
 - (void)goToSite
 {
     //NSLog(@"Tapped");
-    [[UIApplication sharedApplication] openURL:[NSURL URLWithString:HOST_NAME]];
+    [[UIApplication sharedApplication] openURL:[NSURL URLWithString:HOST_NAME] options:@{} completionHandler:nil];
 }
 
 

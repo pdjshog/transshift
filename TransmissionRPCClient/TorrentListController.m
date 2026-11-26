@@ -34,10 +34,12 @@
     
     _catitems = [NSMutableArray array];
     
-    _stopAllButton = [[UIBarButtonItem alloc] initWithImage:[UIImage imageNamed:@"iconStopAll22x22"] style:UIBarButtonItemStylePlain target:self action:@selector(stopAllTorrentsButtonPressed)];
+    _stopAllButton = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"pause.circle"] style:UIBarButtonItemStylePlain target:self action:@selector(stopAllTorrentsButtonPressed)];
     
-    _startAllButton = [[UIBarButtonItem alloc] initWithImage:[UIImage imageNamed:@"iconStartAll22x22"] style:UIBarButtonItemStylePlain target:self action:@selector(startAllTorrentsButtonPressed)];
+    _startAllButton = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"play.circle"] style:UIBarButtonItemStylePlain target:self action:@selector(startAllTorrentsButtonPressed)];
     
+    _stopAllButton.accessibilityLabel = NSLocalizedString(@"Stop all torrents", @"Navigation bar action");
+    _startAllButton.accessibilityLabel = NSLocalizedString(@"Start all torrents", @"Navigation bar action");
     self.navigationItem.rightBarButtonItems = nil;
 }
 
@@ -289,7 +291,9 @@
         return _catitems.count;
     }
     
-    if( _items && _items.emptyTitle )
+    if (!_items && self.splitViewController)
+        self.infoMessage = NSLocalizedString(@"There is no selected server. Select server from list of servers.", @"TorrentList background message");
+    else if( _items && _items.emptyTitle )
         self.infoMessage = _items.emptyTitle;
     else
         self.infoMessage =  NSLocalizedString(@"There are no torrents to show.", @"TorrentList background message");

@@ -96,11 +96,14 @@
 
     _deleteButton = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemTrash target:self action:@selector(deleteTorrent)];
     
-    _refreshButton = [[UIBarButtonItem alloc] initWithImage:[UIImage imageNamed:@"iconReannounce20x20"]
+    _refreshButton = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"antenna.radiowaves.left.and.right"]
                                                       style:UIBarButtonItemStylePlain
                                                      target:self
                                                      action:@selector(reannounceTorrent)];
     
+    _refreshButton.accessibilityLabel = NSLocalizedString(@"Reannounce to trackers", @"Toolbar action");
+    _deleteButton.tintColor = UIColor.systemRedColor;
+
     _pauseButton = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemPause target:self action:@selector(stopTorrent)];
     _playButton = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemPlay target:self action:@selector(startTorrent)];
     _spacerButton = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace target:nil action:nil];
@@ -404,7 +407,7 @@
     UIBarButtonItem *stopResumeButton = trInfo.isStopped ? _playButton : _pauseButton;
     
     stopResumeButton.enabled = !trInfo.isChecking;
-    self.toolbarItems = @[stopResumeButton, _spacerButton, _refreshButton, _spacerButton, _deleteButton];
+    self.toolbarItems = @[stopResumeButton, _refreshButton, _spacerButton, _deleteButton];
     
     self.title =  NSLocalizedString(@"Torrent details", nil);
     
@@ -538,7 +541,7 @@
         // the first button - open in safari
         if( actionSheet.firstOtherButtonIndex == buttonIndex )
         {
-            [[UIApplication sharedApplication] openURL:_commentURL];
+            [[UIApplication sharedApplication] openURL:_commentURL options:@{} completionHandler:nil];
         }
         // open in anonimizer
         else if( (actionSheet.firstOtherButtonIndex + 1) == buttonIndex )
@@ -571,7 +574,7 @@
                         // open this link if safari and dismiss viewcontroller
                         [vc dismissViewControllerAnimated:NO completion:nil];
                         
-                        [[UIApplication sharedApplication] openURL:url];
+                        [[UIApplication sharedApplication] openURL:url options:@{} completionHandler:nil];
                     }
                 }];
             });

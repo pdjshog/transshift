@@ -16,6 +16,74 @@
     UILabel*    _infoLabel;
     UILabel*    _footerLabel;
     UILabel*    _headerLabel;
+    BOOL _usesDetailLayout;
+    NSLayoutConstraint *_detailCardTop;
+}
+
+- (void)viewDidLayoutSubviews
+{
+    [super viewDidLayoutSubviews];
+
+    UISplitViewController *split = self.splitViewController;
+    BOOL isDetailColumn = !split.isCollapsed && split.viewControllers.count > 1 &&
+                          split.viewControllers.lastObject == self.navigationController;
+    if (isDetailColumn != _usesDetailLayout)
+    {
+        _usesDetailLayout = isDetailColumn;
+        [self updateTableBackground];
+    }
+    if (_detailCardTop)
+    {
+        CGFloat top = MAX(64.0, self.tableView.adjustedContentInset.top) + 16.0;
+        if (_detailCardTop.constant != top)
+            _detailCardTop.constant = top;
+    }
+}
+
+- (void)updateTableBackground
+{
+    self.tableView.backgroundView = nil;
+    _detailCardTop = nil;
+    [_infoLabel removeFromSuperview];
+    if (!_infoMessage)
+        return;
+
+    if (!_usesDetailLayout)
+    {
+        _infoLabel.translatesAutoresizingMaskIntoConstraints = YES;
+        self.tableView.backgroundView = _infoLabel;
+        return;
+    }
+
+    UIView *background = [[UIView alloc] initWithFrame:self.tableView.bounds];
+    background.userInteractionEnabled = NO;
+
+    UIView *card = [[UIView alloc] init];
+    card.translatesAutoresizingMaskIntoConstraints = NO;
+    card.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor;
+    card.layer.cornerRadius = 12.0;
+    card.layer.cornerCurve = kCACornerCurveContinuous;
+    [background addSubview:card];
+
+    _infoLabel.translatesAutoresizingMaskIntoConstraints = NO;
+    [card addSubview:_infoLabel];
+    UILayoutGuide *safeArea = background.safeAreaLayoutGuide;
+    _detailCardTop = [card.topAnchor constraintEqualToAnchor:background.topAnchor
+                                                  constant:MAX(64.0, self.tableView.adjustedContentInset.top) + 16.0];
+    NSLayoutConstraint *preferredWidth = [card.widthAnchor constraintEqualToAnchor:safeArea.widthAnchor constant:-40.0];
+    preferredWidth.priority = UILayoutPriorityDefaultHigh;
+    [NSLayoutConstraint activateConstraints:@[
+        _detailCardTop,
+        preferredWidth,
+        [card.centerXAnchor constraintEqualToAnchor:safeArea.centerXAnchor],
+        [card.leadingAnchor constraintGreaterThanOrEqualToAnchor:safeArea.leadingAnchor constant:20.0],
+        [card.widthAnchor constraintLessThanOrEqualToConstant:540.0],
+        [_infoLabel.topAnchor constraintEqualToAnchor:card.topAnchor constant:20.0],
+        [_infoLabel.bottomAnchor constraintEqualToAnchor:card.bottomAnchor constant:-20.0],
+        [_infoLabel.leadingAnchor constraintEqualToAnchor:card.leadingAnchor constant:24.0],
+        [_infoLabel.trailingAnchor constraintEqualToAnchor:card.trailingAnchor constant:-24.0],
+    ]];
+    self.tableView.backgroundView = background;
 }
 
 /// set nil string to hide error message from top
@@ -55,29 +123,21 @@
 
 - (void)setInfoMessage:(NSString *)infoMessage
 {
+    BOOL hadMessage = _infoMessage != nil;
     _infoMessage = infoMessage;
     
     if( !_infoLabel )
     {
         _infoLabel = [[UILabel alloc] initWithFrame:CGRectZero];
-        _infoLabel.textColor = [UIColor darkGrayColor];
+        _infoLabel.textColor = UIColor.secondaryLabelColor;
         _infoLabel.font = [UIFont systemFontOfSize:TABLEVIEW_BACKGROUND_MESSAGE_FONTSIZE];
         _infoLabel.numberOfLines = 0;
         _infoLabel.textAlignment = NSTextAlignmentCenter;
     }
     
-    if( infoMessage )
-    {
-        _infoLabel.text = infoMessage;
-        CGRect r = self.tableView.bounds;
-        _infoLabel.frame = r;
-        
-        self.tableView.backgroundView = _infoLabel;
-    }
-    else
-    {
-        self.tableView.backgroundView = nil;
-    }
+    _infoLabel.text = infoMessage;
+    if (hadMessage != (infoMessage != nil))
+        [self updateTableBackground];
 }
 
 - (void)setFooterInfoMessage:(NSString *)footerInfoMessage
@@ -89,7 +149,7 @@
         // show message at bottom
         _footerLabel = [[UILabel alloc] initWithFrame:CGRectZero];
         _footerLabel.textAlignment = NSTextAlignmentCenter;
-        _footerLabel.textColor = [UIColor grayColor];
+        _footerLabel.textColor = UIColor.secondaryLabelColor;
         _footerLabel.font = [UIFont systemFontOfSize:TABLEVIEW_FOOTER_MESSAGE_FONTSIZE];
         _footerLabel.numberOfLines = 0;
     }
@@ -118,7 +178,7 @@
     {
         _headerLabel = [[UILabel alloc] initWithFrame:CGRectZero];
         _headerLabel.textAlignment = NSTextAlignmentCenter;
-        _headerLabel.textColor = [UIColor grayColor];
+        _headerLabel.textColor = UIColor.secondaryLabelColor;
         _headerLabel.font = [UIFont systemFontOfSize:TABLEVIEW_HEADER_MESSAGE_FONTSIZE];
         _headerLabel.numberOfLines = 0;
     }

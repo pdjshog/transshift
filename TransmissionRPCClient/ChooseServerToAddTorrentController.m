@@ -89,16 +89,16 @@
         NSRange helpRange = NSMakeRange( sizeRange.location + sizeRange.length, helpStr.length );
         
         [s addAttribute:NSFontAttributeName value:[UIFont systemFontOfSize:11] range:helpRange];
-        [s addAttribute:NSForegroundColorAttributeName value:[UIColor darkGrayColor] range:helpRange];
+        [s addAttribute:NSForegroundColorAttributeName value:UIColor.secondaryLabelColor range:helpRange];
     }
     
     [s addAttribute:NSFontAttributeName value:[UIFont boldSystemFontOfSize:14.0] range:titleRange ];
     [s addAttribute:NSFontAttributeName value:[UIFont systemFontOfSize:13.0] range:sizeRightRange ];
     [s addAttribute:NSFontAttributeName value:[UIFont boldSystemFontOfSize:13.0] range:sizeRange];
     
-    [s addAttribute:NSForegroundColorAttributeName value:[UIColor blackColor] range:titleRange];
-    [s addAttribute:NSForegroundColorAttributeName value:[UIColor darkGrayColor] range:sizeRightRange];
-    [s addAttribute:NSForegroundColorAttributeName value:[UIColor darkGrayColor] range:sizeRange];
+    [s addAttribute:NSForegroundColorAttributeName value:UIColor.labelColor range:titleRange];
+    [s addAttribute:NSForegroundColorAttributeName value:UIColor.secondaryLabelColor range:sizeRightRange];
+    [s addAttribute:NSForegroundColorAttributeName value:UIColor.secondaryLabelColor range:sizeRange];
     
     self.torrentTitleSectionView.labelTitle.attributedText = s;
 }

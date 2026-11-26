@@ -13,12 +13,20 @@
 {
     UISegmentedControl *_segmentButton;
     __weak IBOutlet NSLayoutConstraint *_labelNameTrailConstraint;
+    __weak IBOutlet UIImageView *_serverIcon;
 }
 
 // add Edit button to the row
 - (void)awakeFromNib
 {
     [super awakeFromNib];
+    UIImageSymbolConfiguration *symbol = [UIImageSymbolConfiguration configurationWithPointSize:14.0
+                                                                                         weight:UIImageSymbolWeightSemibold];
+    _serverIcon.image = [UIImage systemImageNamed:@"externaldrive" withConfiguration:symbol];
+    _serverIcon.tintColor = UIColor.systemBlueColor;
+    _serverIcon.backgroundColor = [UIColor.systemBlueColor colorWithAlphaComponent:0.14];
+    _serverIcon.layer.cornerRadius = 7.0;
+    _serverIcon.layer.cornerCurve = kCACornerCurveContinuous;
 
    // lets try uisegmented control
     _segmentButton = [[UISegmentedControl alloc] initWithItems:@[ NSLocalizedString(@"Edit", @"") ]];

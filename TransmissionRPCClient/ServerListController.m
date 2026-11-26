@@ -28,6 +28,9 @@
     UIBarButtonItem *_buttonAdd;
     
     StatusListController *_statusListController;
+    UIView *_sidebarEmptyHeader;
+    CGFloat _sidebarEmptyHeaderWidth;
+    UIContentSizeCategory _sidebarEmptyHeaderContentSize;
     
     NSString        *_version;
 }
@@ -43,9 +46,11 @@
                                                                 target:self
                                                                 action:@selector(toggleEditMode)];
     
-    _buttonEdit = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemEdit
-                                                                target:self
-                                                                action:@selector(toggleEditMode)];
+    _buttonEdit = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"pencil"]
+                                                style:UIBarButtonItemStylePlain
+                                               target:self
+                                               action:@selector(toggleEditMode)];
+    _buttonEdit.accessibilityLabel = NSLocalizedString(@"Edit servers", @"Server list action");
     
     _buttonAdd = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemAdd
                                                                target:self
@@ -60,6 +65,79 @@
                          [NSBundle mainBundle].infoDictionary[@"CFBundleVersion"]];
     
     //self.footerInfoMessage = _version;
+}
+
+- (void)viewDidLayoutSubviews
+{
+    [super viewDidLayoutSubviews];
+
+    if (!self.splitViewController)
+        return;
+
+    if ([RPCServerConfigDB sharedDB].db.count > 0)
+    {
+        if (_sidebarEmptyHeader && self.tableView.tableHeaderView == _sidebarEmptyHeader)
+            self.tableView.tableHeaderView = nil;
+        return;
+    }
+
+    if (!_sidebarEmptyHeader)
+    {
+        UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"externaldrive"
+                                                                     withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:22.0
+                                                                                                                     weight:UIImageSymbolWeightMedium]]];
+        icon.tintColor = UIColor.secondaryLabelColor;
+        icon.contentMode = UIViewContentModeCenter;
+
+        UILabel *message = [[UILabel alloc] init];
+        message.text = NSLocalizedString(@"There are no servers available add server to the list", nil);
+        message.font = [UIFont preferredFontForTextStyle:UIFontTextStyleFootnote];
+        message.adjustsFontForContentSizeCategory = YES;
+        message.textColor = UIColor.secondaryLabelColor;
+        message.textAlignment = NSTextAlignmentCenter;
+        message.numberOfLines = 0;
+
+        UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[icon, message]];
+        stack.axis = UILayoutConstraintAxisVertical;
+        stack.spacing = 8.0;
+        stack.layoutMargins = UIEdgeInsetsMake(16.0, 10.0, 16.0, 10.0);
+        stack.layoutMarginsRelativeArrangement = YES;
+        stack.backgroundColor = UIColor.tertiarySystemGroupedBackgroundColor;
+        stack.layer.cornerRadius = 10.0;
+        stack.layer.cornerCurve = kCACornerCurveContinuous;
+        stack.translatesAutoresizingMaskIntoConstraints = NO;
+
+        _sidebarEmptyHeader = [[UIView alloc] init];
+        [_sidebarEmptyHeader addSubview:stack];
+        [NSLayoutConstraint activateConstraints:@[
+            [stack.leadingAnchor constraintEqualToAnchor:_sidebarEmptyHeader.leadingAnchor constant:14.0],
+            [stack.trailingAnchor constraintEqualToAnchor:_sidebarEmptyHeader.trailingAnchor constant:-14.0],
+            [stack.topAnchor constraintEqualToAnchor:_sidebarEmptyHeader.topAnchor constant:10.0],
+            [stack.bottomAnchor constraintEqualToAnchor:_sidebarEmptyHeader.bottomAnchor],
+        ]];
+    }
+
+    CGFloat width = CGRectGetWidth(self.tableView.bounds);
+    UIContentSizeCategory contentSize = self.traitCollection.preferredContentSizeCategory;
+    BOOL headerIsAttached = self.tableView.tableHeaderView == _sidebarEmptyHeader;
+    if (headerIsAttached && fabs(width - _sidebarEmptyHeaderWidth) < 0.5 &&
+        [contentSize isEqualToString:_sidebarEmptyHeaderContentSize])
+        return;
+
+    _sidebarEmptyHeaderWidth = width;
+    _sidebarEmptyHeaderContentSize = contentSize;
+    CGSize size = [_sidebarEmptyHeader systemLayoutSizeFittingSize:CGSizeMake(width, 0.0)
+                                    withHorizontalFittingPriority:UILayoutPriorityRequired
+                                          verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
+    CGFloat height = ceil(size.height);
+    if (!headerIsAttached || CGRectGetHeight(_sidebarEmptyHeader.frame) != height)
+    {
+        // UITableView owns the header's position and width while it is attached.
+        CGRect frame = _sidebarEmptyHeader.frame;
+        frame.size = CGSizeMake(width, height);
+        _sidebarEmptyHeader.frame = frame;
+        self.tableView.tableHeaderView = _sidebarEmptyHeader;
+    }
 }
 
 - (void)viewDidAppear:(BOOL)animated
@@ -91,22 +169,6 @@
     // ---
 }
 
-- (RPCServerConfigController *)rpcConfigController
-{
-    if( !_rpcConfigController )
-    {
-        _rpcConfigController = instantiateController(CONTROLLER_ID_RPCSERVERCONFIG);
-    
-        // add buttons
-        _rpcConfigController.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:NSLocalizedString( @"Cancel", @"")
-                                                                                                 style:UIBarButtonItemStyleDone
-                                                                                                target:self
-                                                                                                action:@selector(hideRPCConfigController)];
-    }
-    
-    return _rpcConfigController;
-}
-
 - (void)toggleEditMode
 {
     BOOL editing = !self.tableView.editing;
@@ -115,78 +177,80 @@
 }
 
 - (void)showAddNewRPCConfigController
-{  
-    // show view controller with two buttons "Cancel and Save"
-    self.rpcConfigController.title =  NSLocalizedString(@"Add new server", @"");
-    self.rpcConfigController.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
-                                                                  initWithTitle: NSLocalizedString(@"Add", @"")
-                                                                  style:UIBarButtonItemStyleDone
-                                                                  target:self
-                                                                  action:@selector(addNewRPCConfig)];
-    
-    [self.navigationController pushViewController:self.rpcConfigController animated:YES];
+{
+    [self showRPCConfigControllerForConfig:nil];
 }
 
-- (void)hideRPCConfigController
+- (void)showRPCConfigControllerForConfig:(RPCServerConfig *)config
 {
-    [self.navigationController popViewControllerAnimated:YES];
-    _rpcConfigController = nil;
-}
+    if (self.rpcConfigController &&
+        self.rpcConfigController.navigationController.topViewController == self.rpcConfigController)
+        return;
 
-- (void)addNewRPCConfig
-{
-    if( [self.rpcConfigController saveConfig] )
+    UISplitViewController *split = self.splitViewController;
+    UINavigationController *navigation = self.navigationController;
+    if (!split.isCollapsed && split.viewControllers.count > 1 &&
+        [split.viewControllers.lastObject isKindOfClass:[UINavigationController class]])
     {
-        // add new item to the db, reload data, hide controller
-        [[RPCServerConfigDB sharedDB].db addObject:self.rpcConfigController.config];
-        [[RPCServerConfigDB sharedDB] saveDB];
-        
-        NSUInteger count = [RPCServerConfigDB sharedDB].db.count;
-        
-        //[self.tableView reloadData];
-        [self hideRPCConfigController];
-        
-        [self.tableView beginUpdates];
-        
-        if( count > 1 )
-            [self.tableView insertRowsAtIndexPaths:@[ [NSIndexPath indexPathForRow:(count-1) inSection:0] ]
-                                  withRowAnimation:UITableViewRowAnimationAutomatic];
-        else
-            [self.tableView insertSections:[NSIndexSet indexSetWithIndex:0]
-                          withRowAnimation:UITableViewRowAnimationAutomatic];
-        
-        [self.tableView endUpdates];
+        navigation = (UINavigationController *)split.viewControllers.lastObject;
     }
-}
 
-// save editted RPC config
-- (void)commitEditingRPCConfig
-{
-    if( [self.rpcConfigController saveConfig] )
+    RPCServerConfigController *form = instantiateController(CONTROLLER_ID_RPCSERVERCONFIG);
+    form.config = config;
+    form.title = config ? NSLocalizedString(@"Edit server", @"RPCConfigController title")
+                        : NSLocalizedString(@"Add new server", @"");
+    form.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
+    form.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel
+                                                                                          target:self
+                                                                                          action:@selector(cancelRPCConfig)];
+    NSString *saveTitle = config ? NSLocalizedString(@"Save", @"") : NSLocalizedString(@"Add", @"");
+    UIBarButtonItem *save = [[UIBarButtonItem alloc] initWithTitle:saveTitle style:UIBarButtonItemStyleDone
+                                                           target:self action:@selector(saveRPCConfig)];
+    if (@available(iOS 26.0, *))
     {
-        [[RPCServerConfigDB sharedDB] saveDB];
-        [self.tableView reloadData];
-        [self hideRPCConfigController];
+        save.style = UIBarButtonItemStyleProminent;
+        save.tintColor = UIColor.systemBlueColor;
     }
+    form.navigationItem.rightBarButtonItem = save;
+
+    self.rpcConfigController = form;
+    [navigation pushViewController:form animated:YES];
 }
 
-// handler for editing
+- (void)closeRPCConfigAnimated:(BOOL)animated
+{
+    RPCServerConfigController *form = self.rpcConfigController;
+    self.rpcConfigController = nil;
+    UINavigationController *navigation = form.navigationController;
+    if (form && navigation.topViewController == form)
+        [navigation popViewControllerAnimated:animated];
+}
+
+- (void)cancelRPCConfig
+{
+    [self closeRPCConfigAnimated:YES];
+}
+
+- (void)saveRPCConfig
+{
+    RPCServerConfigController *form = self.rpcConfigController;
+    if (![form saveConfig])
+        return;
+
+    NSMutableArray *servers = [RPCServerConfigDB sharedDB].db;
+    if (![servers containsObject:form.config])
+        [servers addObject:form.config];
+    [[RPCServerConfigDB sharedDB] saveDB];
+    [self.tableView reloadData];
+    [self closeRPCConfigAnimated:YES];
+}
+
 - (void)editButtonTouched:(UISegmentedControl *)button atPath:(NSIndexPath *)indexPath
 {
-     RPCServerConfig *configToEdit = [RPCServerConfigDB sharedDB].db[indexPath.row];
-    
-    self.rpcConfigController.title =  NSLocalizedString(@"Edit server", @"RPCConfigController title");
-    self.rpcConfigController.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc]
-                                                                  initWithTitle: NSLocalizedString(@"Save", @"")
-                                                                  style:UIBarButtonItemStyleDone
-                                                                  target:self
-                                                                  action:@selector(commitEditingRPCConfig)];
-    
-    self.rpcConfigController.config = configToEdit;
-    
-    [self toggleEditMode];
-    
-    [self.navigationController pushViewController:self.rpcConfigController animated:YES];
+    RPCServerConfig *config = [RPCServerConfigDB sharedDB].db[indexPath.row];
+    if (self.tableView.isEditing)
+        [self toggleEditMode];
+    [self showRPCConfigControllerForConfig:config];
 }
 
 #pragma mark - TableView delegate methods
@@ -194,6 +258,7 @@
 // handler for selecting server with config
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath
 {
+    [self closeRPCConfigAnimated:NO];
     _statusListController = instantiateController(CONTROLLER_ID_TORRENTSSTATUSLIST);
     
     RPCServerConfig *selectedConfig = [RPCServerConfigDB sharedDB].db[indexPath.row];
@@ -227,14 +292,16 @@
     NSUInteger itemsCount = [RPCServerConfigDB sharedDB].db.count;
 
     self.navigationItem.leftBarButtonItem.enabled = itemsCount > 0;
-    self.infoMessage = itemsCount > 0 ? nil :  NSLocalizedString(@"There are no servers available add server to the list", nil);
+    self.infoMessage = itemsCount > 0 || self.splitViewController
+        ? nil
+        : NSLocalizedString(@"There are no servers available add server to the list", nil);
     
     return itemsCount > 0 ? 1 : 0;
  }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
 {
-    return NSLocalizedString(@"List of configured servers", @"section title");
+    return self.splitViewController ? nil : NSLocalizedString(@"List of configured servers", @"section title");
 }
 
 - (void)tableView:(UITableView *)tableView commitEditingStyle:(UITableViewCellEditingStyle)editingStyle forRowAtIndexPath:(NSIndexPath *)indexPath
@@ -242,7 +309,10 @@
     if( editingStyle == UITableViewCellEditingStyleDelete )
     {
         // perform delete of the item
-        [[RPCServerConfigDB sharedDB].db removeObjectAtIndex:indexPath.row ];
+        NSMutableArray *servers = [RPCServerConfigDB sharedDB].db;
+        if (servers[indexPath.row] == self.rpcConfigController.config)
+            [self closeRPCConfigAnimated:NO];
+        [servers removeObjectAtIndex:indexPath.row];
         [[RPCServerConfigDB sharedDB] saveDB];
         
         NSUInteger count = [RPCServerConfigDB sharedDB].db.count;

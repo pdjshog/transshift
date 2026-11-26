@@ -68,7 +68,6 @@
     UIBarButtonItem         *_btnLimitDownSpeed;
     UIBarButtonItem         *_btnLimitUpSpeed;
     UIBarButtonItem         *_btnSessionConfig;
-    UIBarButtonItem         *_btnSpacer;
 
     // controllers
     TorrentListController   *_torrentController;          // holds detail torrent list controller
@@ -91,6 +90,8 @@
 - (void)viewDidLoad
 {
     [super viewDidLoad];
+    if (self.splitViewController)
+        self.tableView.backgroundColor = UIColor.clearColor;
     
     // init all main categories (main model for this view)
     _items = [[StatusCategories alloc] init];
@@ -158,46 +159,56 @@
     self.headerInfoMessage = NSLocalizedString( @"Updating ...", @"StatusList header title");
     
     // configure bottom toolbar buttons
-    _btnRefresh = [[UIBarButtonItem alloc] initWithImage:[UIImage imageNamed:@"iconRefresh20x20"]
+    _btnRefresh = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"arrow.clockwise"]
                                                    style:UIBarButtonItemStylePlain target:self
                                                   action:@selector(autorefreshTimerUpdateHandler)];
     
-    _btnToggleAltLimits = [[UIBarButtonItem alloc] initWithImage:[UIImage imageNamed:@"iconTurtleBlack22x22"]
+    _btnToggleAltLimits = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"tortoise"]
                                                            style:UIBarButtonItemStylePlain target:self
                                                           action:@selector(toggleAltLimits)];
     
-    _btnLimitUpSpeed = [[UIBarButtonItem alloc] initWithImage:[UIImage imageNamed:@"iconTurtleUpload20x20"]
+    _btnLimitUpSpeed = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"arrow.up.circle"]
                                                         style:UIBarButtonItemStylePlain
                                                        target:self
                                                        action:@selector(showUploadLimitRateController:)];
     
-    _btnLimitDownSpeed = [[UIBarButtonItem alloc] initWithImage:[UIImage imageNamed:@"iconTurtleDownload20x20"]
+    _btnLimitDownSpeed = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"arrow.down.circle"]
                                                           style:UIBarButtonItemStylePlain
                                                          target:self
                                                          action:@selector(showDownloadLimitRateController:)];
     
-    _btnSessionConfig = [[UIBarButtonItem alloc] initWithImage:[UIImage imageNamed:@"iconGears20x20"]
+    _btnSessionConfig = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"gearshape"]
                                      style:UIBarButtonItemStylePlain
                                     target:self
                                     action:@selector(showSessionConfiguration)];
     
-    _btnSpacer = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemFlexibleSpace
-                                                                               target:nil
-                                                                               action:nil];
-    
+    _btnRefresh.accessibilityLabel = NSLocalizedString(@"Refresh", @"Toolbar action");
+    _btnLimitUpSpeed.accessibilityLabel = NSLocalizedString(@"Upload speed limits", @"Toolbar action");
+    _btnLimitDownSpeed.accessibilityLabel = NSLocalizedString(@"Download speed limits", @"Toolbar action");
+    _btnToggleAltLimits.accessibilityLabel = NSLocalizedString(@"Alternative speed limits", @"Toolbar action");
+    _btnSessionConfig.accessibilityLabel = NSLocalizedString(@"Server settings", @"Toolbar action");
+    [self updateAlternativeLimitsButton:NO];
+
     _btnLimitDownSpeed.enabled =  NO;
     _btnLimitUpSpeed.enabled = NO;
     _btnToggleAltLimits.enabled = NO;
     _btnSessionConfig.enabled = NO;
     
-    self.toolbarItems = @[ _btnRefresh, _btnSpacer, _btnLimitUpSpeed, _btnSpacer, _btnLimitDownSpeed, _btnSpacer, _btnToggleAltLimits, _btnSpacer, _btnSessionConfig];
-    
-       // configure "add torrent by url" right nav button
-    self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithImage:[UIImage imageNamed:@"iconLinkAdd20x20"]
-                                                                              style:UIBarButtonItemStylePlain
-                                                                             target:self
-                                                                             action:@selector(showAddTorrentByURLDialog)];
-    
+    self.toolbarItems = @[ _btnRefresh, [UIBarButtonItem flexibleSpaceItem],
+                           _btnLimitUpSpeed, _btnLimitDownSpeed, _btnToggleAltLimits,
+                           [UIBarButtonItem flexibleSpaceItem], _btnSessionConfig ];
+
+    UIBarButtonItem *addTorrent = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"link.badge.plus"]
+                                                                  style:UIBarButtonItemStylePlain target:self
+                                                                 action:@selector(showAddTorrentByURLDialog)];
+    addTorrent.accessibilityLabel = NSLocalizedString(@"Add torrent by URL", @"Navigation bar action");
+    if (@available(iOS 26.0, *))
+    {
+        addTorrent.style = UIBarButtonItemStyleProminent;
+        addTorrent.tintColor = UIColor.systemBlueColor;
+    }
+    self.navigationItem.rightBarButtonItem = addTorrent;
+
     // hide check and error statuses
     _showCheckItems = NO;
     _showErrorItems = NO;
@@ -467,7 +478,18 @@
     {
         StatusCategory *c = [_items categoryAtIndex:i];
         
-        StatusListCell *cell = (StatusListCell*)c.cell;
+        UITableViewCell *visibleCell = [self.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:i inSection:0]];
+        if (self.splitViewController)
+        {
+            [self updateSidebarCount:c.count forCell:visibleCell];
+            NSIndexPath *selected = self.tableView.indexPathForSelectedRow;
+            if (c == _selectedCategory && (!selected || selected.row != i))
+                [self.tableView selectRowAtIndexPath:[NSIndexPath indexPathForRow:i inSection:0]
+                                           animated:NO scrollPosition:UITableViewScrollPositionNone];
+            continue;
+        }
+
+        StatusListCell *cell = (StatusListCell *)visibleCell;
         cell.numberLabel.text = [NSString stringWithFormat:@"%i", c.count];
         
         IconCloudType iconType = c.iconType;
@@ -531,11 +553,19 @@
     }
 }
 
+- (void)updateAlternativeLimitsButton:(BOOL)enabled
+{
+    _btnToggleAltLimits.image = [UIImage systemImageNamed:enabled ? @"tortoise.fill" : @"tortoise"];
+    _btnToggleAltLimits.tintColor = enabled ? UIColor.systemBlueColor : nil;
+    _btnToggleAltLimits.accessibilityValue = enabled ? NSLocalizedString(@"On", @"Switch state")
+                                                     : NSLocalizedString(@"Off", @"Switch state");
+}
+
 -(void)gotToggledAltLimitMode:(BOOL)altLimitEnabled
 {
     _sessionInfo.altLimitEnabled = altLimitEnabled;
     
-     _btnToggleAltLimits.image = altLimitEnabled ? [UIImage imageNamed:@"iconTurtleBlackCrossed22x22"] : [UIImage imageNamed:@"iconTurtleBlack22x22"];
+    [self updateAlternativeLimitsButton:altLimitEnabled];
     
     [self showInfoPopup: altLimitEnabled ?  NSLocalizedString(@"Alternative limits is on", @"") :
      NSLocalizedString(@"Alternative limits is off", @"") ];
@@ -777,7 +807,7 @@
     _btnLimitUpSpeed.enabled = YES;
     _btnToggleAltLimits.enabled = YES;
     
-    _btnToggleAltLimits.image = info.altLimitEnabled ? [UIImage imageNamed:@"iconTurtleBlackCrossed22x22"] : [UIImage imageNamed:@"iconTurtleBlack22x22"];
+    [self updateAlternativeLimitsButton:info.altLimitEnabled];
     
     // show/hide limit icon
     _headerViewDURates.upLimitIsOn =  info.upLimitEnabled || info.altLimitEnabled;
@@ -938,14 +968,14 @@
     {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(),
         ^{
-            [_connector getDetailedInfoForTorrentWithId:torrentId];
+            [self->_connector getDetailedInfoForTorrentWithId:torrentId];
         });
     }
     else if( topVC == _torrentController )
     {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1 * NSEC_PER_SEC)), dispatch_get_main_queue(),
         ^{
-            [_connector getAllTorrents];            
+            [self->_connector getAllTorrents];
          });
     }
     
@@ -969,7 +999,7 @@
     {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(),
         ^{
-            [_connector getAllTorrents];
+            [self->_connector getAllTorrents];
          });
     }
 
@@ -1267,11 +1297,12 @@
 
 - (void)selectRowAtIndex:(int)rowIndex
 {
-    if( !self.tableView.indexPathForSelectedRow || self.tableView.indexPathForSelectedRow.row != rowIndex )
+    NSIndexPath *indexPath = [NSIndexPath indexPathForRow:rowIndex inSection:0];
+    if ([self.tableView numberOfSections] > 0 &&
+        rowIndex < [self.tableView numberOfRowsInSection:0] &&
+        ![self.tableView.indexPathForSelectedRow isEqual:indexPath])
     {
-        [self.tableView selectRowAtIndexPath:[NSIndexPath indexPathForRow:rowIndex inSection:9]
-                                    animated:NO
-                              scrollPosition:UITableViewScrollPositionNone];        
+        [self.tableView selectRowAtIndexPath:indexPath animated:NO scrollPosition:UITableViewScrollPositionNone];
     }
     
     _selectedCategory  = [_items categoryAtIndex: rowIndex];
@@ -1293,7 +1324,7 @@
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section
 {
-    return NSLocalizedString(@"Torrents", @"");
+    return self.splitViewController ? nil : NSLocalizedString(@"Torrents", @"");
 }
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView
@@ -1306,23 +1337,80 @@
     return _items.countOfVisible;
 }
 
+- (void)updateSidebarCount:(int)count forCell:(UITableViewCell *)cell
+{
+    if (!cell)
+        return;
+
+    UILabel *countLabel = (UILabel *)cell.accessoryView;
+    NSString *text = [NSString localizedStringWithFormat:@"%d", count];
+    if (![countLabel.text isEqualToString:text])
+    {
+        countLabel.text = text;
+        [countLabel sizeToFit];
+        cell.accessibilityValue = text;
+    }
+}
+
+- (void)configureSidebarCell:(UITableViewCell *)cell category:(StatusCategory *)category
+{
+    NSString *symbol = @"tray.full";
+    switch (category.iconType)
+    {
+        case IconCloudTypeAll: symbol = @"square.stack"; break;
+        case IconCloudTypeActive: symbol = @"bolt"; break;
+        case IconCloudTypeDownload: symbol = @"arrow.down.circle"; break;
+        case IconCloudTypeUpload: symbol = @"arrow.up.circle"; break;
+        case IconCloudTypeCheck: symbol = @"checkmark.circle"; break;
+        case IconCloudTypeStop: symbol = @"pause.circle"; break;
+        case IconCloudTypeError: symbol = @"exclamationmark.circle"; break;
+        default: break;
+    }
+
+    UIListContentConfiguration *content = [cell defaultContentConfiguration];
+    content.text = category.title;
+    content.textProperties.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
+    content.image = [UIImage systemImageNamed:symbol];
+    content.imageProperties.tintColor = UIColor.labelColor;
+    content.imageProperties.reservedLayoutSize = CGSizeMake(22, 22);
+    content.imageToTextPadding = 8.0;
+    cell.contentConfiguration = content;
+    cell.accessibilityLabel = category.title;
+    [self updateSidebarCount:category.count forCell:cell];
+}
+
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath
 {
-    StatusCategory *c = [_items categoryAtIndex:(int)indexPath.row];
-    
+    StatusCategory *category = [_items categoryAtIndex:(int)indexPath.row];
+    if (self.splitViewController)
+    {
+        static NSString * const reuseIdentifier = @"TorrentCategorySidebarCell";
+        UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:reuseIdentifier];
+        if (!cell)
+        {
+            cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:reuseIdentifier];
+            UILabel *count = [[UILabel alloc] init];
+            count.font = [UIFont monospacedDigitSystemFontOfSize:13.0 weight:UIFontWeightRegular];
+            count.textColor = UIColor.secondaryLabelColor;
+            count.isAccessibilityElement = NO;
+            cell.accessoryView = count;
+            cell.configurationUpdateHandler = ^(UITableViewCell *row, UICellConfigurationState *state) {
+                UIBackgroundConfiguration *background = [UIBackgroundConfiguration clearConfiguration];
+                background.cornerRadius = 9.0;
+                background.backgroundColor = state.isSelected || state.isHighlighted
+                    ? UIColor.tertiarySystemFillColor : UIColor.clearColor;
+                row.backgroundConfiguration = background;
+            };
+        }
+        [self configureSidebarCell:cell category:category];
+        return cell;
+    }
+
     StatusListCell *cell = [tableView dequeueReusableCellWithIdentifier:CELL_ID_STATUSLIST forIndexPath:indexPath];
-    
-    // Configure the cell
-    cell.numberLabel.text  = @" ";
-    cell.statusLabel.text = c.title;
-    
-    cell.icon.iconType = c.iconType;
-    cell.icon.tintColor = c.iconColor ? c.iconColor : cell.tintColor;
-      
-    // store cell reference for later cell
-    // updating
-    c.cell = cell;
-    
+    cell.numberLabel.text = [NSString localizedStringWithFormat:@"%d", category.count];
+    cell.statusLabel.text = category.title;
+    cell.icon.iconType = category.iconType;
+    cell.icon.tintColor = category.iconColor ?: cell.tintColor;
     return cell;
 }
 

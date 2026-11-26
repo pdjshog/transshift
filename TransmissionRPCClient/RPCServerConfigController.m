@@ -72,27 +72,59 @@
     [super viewDidLoad];
     
     [self initIcons];
+    [self styleFields];
+    self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeInteractive;
     [self loadConfig];
 }
 
 - (void)initIcons
 {
-    NSArray *arr = @[self.iconServerName,
-                     self.iconHost,
-                     self.iconPort,
-                     self.iconRPCPath,
-                     self.iconUserName,
-                     self.iconUserPassword,
-                     self.iconUseSSL,
-                     self.iconRefreshTimeout,
-                     self.iconRequestTimeout,
-                     self.iconShowFreeSpace ];
-    
-    
-    for (UIImageView *iv in arr)
-        iv.image = [iv.image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+    NSArray<UIImageView *> *icons = @[self.iconServerName, self.iconHost, self.iconPort, self.iconRPCPath,
+                                      self.iconUserName, self.iconUserPassword, self.iconUseSSL,
+                                      self.iconRefreshTimeout, self.iconRequestTimeout, self.iconShowFreeSpace];
+    NSArray<NSString *> *symbols = @[@"externaldrive", @"network", @"number", @"link",
+                                     @"person", @"key", @"lock", @"arrow.clockwise", @"clock", @"internaldrive"];
+    UIImageSymbolConfiguration *configuration = [UIImageSymbolConfiguration configurationWithPointSize:16.0
+                                                                                                    weight:UIImageSymbolWeightMedium];
+    [icons enumerateObjectsUsingBlock:^(UIImageView *icon, NSUInteger index, BOOL *stop) {
+        icon.contentMode = UIViewContentModeCenter;
+        icon.image = [UIImage systemImageNamed:symbols[index] withConfiguration:configuration];
+        icon.tintColor = UIColor.secondaryLabelColor;
+    }];
 }
 
+- (void)styleFields
+{
+    NSArray<UITextField *> *fields = @[self.textServerName, self.textHost, self.textPort,
+                                      self.textRPCPath, self.textUserName, self.textUserPassword];
+    NSArray<UILabel *> *labels = @[self.labelServerName, self.labelHost, self.labelPort,
+                                  self.labelRPCPath, self.labelUserName, self.labelUserPassword];
+
+    [fields enumerateObjectsUsingBlock:^(UITextField *field, NSUInteger index, BOOL *stop) {
+        for (NSLayoutConstraint *constraint in field.constraints)
+        {
+            if (constraint.firstAttribute == NSLayoutAttributeWidth && !constraint.secondItem)
+                constraint.active = NO;
+        }
+        NSLayoutConstraint *preferredWidth = [field.widthAnchor constraintEqualToAnchor:field.superview.widthAnchor multiplier:0.50];
+        preferredWidth.priority = UILayoutPriorityDefaultHigh;
+        [NSLayoutConstraint activateConstraints:@[preferredWidth,
+                                                  [field.widthAnchor constraintLessThanOrEqualToConstant:420.0],
+                                                  [field.heightAnchor constraintGreaterThanOrEqualToConstant:36.0]]];
+
+        field.borderStyle = UITextBorderStyleNone;
+        field.backgroundColor = UIColor.tertiarySystemFillColor;
+        field.layer.cornerRadius = 8.0;
+        field.layer.cornerCurve = kCACornerCurveContinuous;
+        field.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
+        field.adjustsFontForContentSizeCategory = YES;
+        field.accessibilityLabel = labels[index].text;
+        field.leftView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 1)];
+        field.leftViewMode = UITextFieldViewModeAlways;
+        field.rightView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 1)];
+        field.rightViewMode = UITextFieldViewModeAlways;
+    }];
+}
 
 - (NSString*)trimString:(NSString*)string
 {
@@ -131,8 +163,8 @@
 
 - (void) showRowError:(NSString*)errorMessage icon:(UIImageView*)iconImg label:(UILabel*)label textControl:(UITextField*)textControl
 {
-    UIColor *errColor = [UIColor redColor];
-    UIColor *normalColor = [UIColor blackColor];
+    UIColor *errColor = UIColor.systemRedColor;
+    UIColor *normalColor = UIColor.labelColor;
 
     if( errorMessage )
     {
@@ -146,7 +178,7 @@
     else
     {
         label.textColor = normalColor;
-        iconImg.tintColor = self.tableView.tintColor;
+        iconImg.tintColor = UIColor.secondaryLabelColor;
     }
 }
 

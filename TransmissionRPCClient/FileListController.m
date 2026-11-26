@@ -545,7 +545,7 @@
     
     cell.icon.tintColor = cell.tintColor;            // default (blue) tintColor
     cell.prioritySegment.hidden = YES;                  // by default folders don't have priority segment
-    cell.nameLabel.textColor = [UIColor blackColor];    // by default file/folder names are black
+    cell.nameLabel.textColor = UIColor.labelColor;
     
     cell.nameLabelTrailConstraint.priority = 751;
     cell.nameLabelTrailToSegmentConstraint.priority = 750;
@@ -656,7 +656,7 @@
     
     cell.icon.tintColor = cell.tintColor;            // default (blue) tintColor
     cell.prioritySegment.hidden = YES;                  // by default folders don't have priority segment
-    cell.nameLabel.textColor = [UIColor blackColor];    // by default file/folder names are black
+    cell.nameLabel.textColor = UIColor.labelColor;
     
     cell.nameLabelTrailConstraint.priority = 751;
     cell.nameLabelTrailToSegmentConstraint.priority = 750;
@@ -696,7 +696,7 @@
                 cell.checkBox.on = isAllWanted;
         
             cell.checkBox.color = isAllWanted ? cell.tintColor : [UIColor grayColor];
-            cell.nameLabel.textColor = isAllWanted ? [UIColor blackColor] : [UIColor grayColor];
+            cell.nameLabel.textColor = isAllWanted ? UIColor.labelColor : [UIColor grayColor];
             cell.icon.tintColor = isAllWanted ? cell.tintColor : [UIColor grayColor];
             
             // add recognizer for unwanted files
